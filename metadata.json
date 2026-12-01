@@ -1,0 +1,6 @@
+{
+  "name": "LexIAParaguay",
+  "description": "Plataforma Legaltech de asistencia jurídica paraguaya con IA, búsqueda vectorial RAG, despacho modular, plazos procesales y modo offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

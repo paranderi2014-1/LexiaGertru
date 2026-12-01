@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil del profesional, estudiante o ciudadano en LexIAParaguay.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "UID de Firebase Auth del propietario." },
+        "displayName": { "type": "string", "description": "Nombre visible del usuario." },
+        "email": { "type": "string", "description": "Correo electrónico verificado." },
+        "role": { "type": "string", "enum": ["ABOGADO", "ESTUDIANTE", "CIUDADANO"] },
+        "matriculaCsj": { "type": "string", "description": "Matrícula opcional ante la CSJ." },
+        "biometricLockEnabled": { "type": "boolean" },
+        "themeMode": { "type": "string", "enum": ["AUTO", "LIGHT", "DARK"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "role", "biometricLockEnabled", "themeMode", "createdAt", "updatedAt"]
+    },
+    "LegalCase": {
+      "title": "LegalCase",
+      "description": "Expediente judicial del despacho paraguayo con notas cifradas E2E.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "expedienteNumero": { "type": "string" },
+        "caratula": { "type": "string" },
+        "fuero": { "type": "string", "enum": ["CONSTITUCIONAL", "CIVIL", "PENAL", "LABORAL", "NINEZ", "ADMINISTRATIVO"] },
+        "juzgado": { "type": "string" },
+        "circunscripcion": { "type": "string" },
+        "estado": { "type": "string", "enum": ["ACTIVO", "EN_TRAMITE", "SENTENCIA", "ARCHIVADO"] },
+        "encryptedNotes": { "type": "string" },
+        "e2eProtected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "expedienteNumero", "caratula", "fuero", "juzgado", "circunscripcion", "estado", "e2eProtected", "createdAt", "updatedAt"]
+    },
+    "LegalTask": {
+      "title": "LegalTask",
+      "description": "Tarea diaria por voz, plazo procesal, audiencia o alerta CSJ.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "titulo": { "type": "string" },
+        "detalle": { "type": "string" },
+        "categoria": { "type": "string", "enum": ["TAREA", "PLAZO", "AUDIENCIA", "ALERTA_CSJ"] },
+        "fuero": { "type": "string", "enum": ["CONSTITUCIONAL", "CIVIL", "PENAL", "LABORAL", "NINEZ", "ADMINISTRATIVO", "GENERAL"] },
+        "dueEpochMillis": { "type": "integer" },
+        "completedFlag": { "type": "boolean" },
+        "voiceCreatedFlag": { "type": "boolean" },
+        "calendarSyncedFlag": { "type": "boolean" },
+        "caseId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "titulo", "categoria", "fuero", "dueEpochMillis", "completedFlag", "voiceCreatedFlag", "calendarSyncedFlag", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "Hilo de conversación jurídica con resumen de contexto amplio.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "titulo": { "type": "string" },
+        "legalScope": { "type": "string" },
+        "contextSummary": { "type": "string" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "titulo", "legalScope", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Mensaje individual dentro de un hilo de asistencia jurídica IA.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sender": { "type": "string", "enum": ["USER", "MODEL"] },
+        "text": { "type": "string" },
+        "modelUsed": { "type": "string" },
+        "citations": { "type": "array" },
+        "verifiedFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sender", "text", "verifiedFlag", "createdAt"]
+    },
+    "SavedCitation": {
+      "title": "SavedCitation",
+      "description": "Artículo, norma o cita jurídica guardada con nota cifrada opcional.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "leyNumero": { "type": "string" },
+        "articulo": { "type": "string" },
+        "fuero": { "type": "string" },
+        "resumen": { "type": "string" },
+        "sourceUrl": { "type": "string" },
+        "personalNoteEncrypted": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "leyNumero", "articulo", "fuero", "resumen", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil privado del usuario autenticado."
+    },
+    "/users/{userId}/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/LegalCase" },
+      "description": "Expedientes judiciales sincronizados del estudio."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/LegalTask" },
+      "description": "Tareas diarias, plazos procesales, audiencias y alertas CSJ."
+    },
+    "/users/{userId}/chat_threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Hilos de conversación jurídica IA con memoria contextual."
+    },
+    "/users/{userId}/chat_threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Mensajes verificados del chat jurídico."
+    },
+    "/users/{userId}/saved_citations/{citationId}": {
+      "schema": { "$ref": "#/entities/SavedCitation" },
+      "description": "Normas y citas favoritas sincronizadas por usuario."
+    }
+  }
+}

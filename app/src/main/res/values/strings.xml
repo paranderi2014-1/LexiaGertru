@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">LexIAParaguay</string>
+    <string name="app_tagline">Asistencia Jurídica Paraguaya · www.lexiapy.com</string>
+    <string name="widget_description">Resumen de plazos judiciales, tareas por voz y acceso rápido a LexIAParaguay.</string>
+    <string name="widget_title">LexIAParaguay · Despacho</string>
+    <string name="sign_in_google">Iniciar sesión con Google</string>
+    <string name="citizen_orientation">Orientación Ciudadana</string>
+    <string name="voice_permission_rationale">Se requiere acceso al micrófono para dictar tareas jurídicas y conversar con el asistente de voz.</string>
+</resources>

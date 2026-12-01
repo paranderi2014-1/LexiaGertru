@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             data.role is string && data.role in ['ABOGADO', 'ESTUDIANTE', 'CIUDADANO'] &&
+             (!('matriculaCsj' in data) || (data.matriculaCsj is string && data.matriculaCsj.size() <= 40)) &&
+             data.biometricLockEnabled is bool &&
+             data.themeMode is string && data.themeMode in ['AUTO', 'LIGHT', 'DARK'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLegalCase(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.expedienteNumero is string && data.expedienteNumero.size() >= 1 && data.expedienteNumero.size() <= 60 &&
+             data.caratula is string && data.caratula.size() >= 1 && data.caratula.size() <= 240 &&
+             data.fuero is string && data.fuero in ['CONSTITUCIONAL', 'CIVIL', 'PENAL', 'LABORAL', 'NINEZ', 'ADMINISTRATIVO'] &&
+             data.juzgado is string && data.juzgado.size() >= 1 && data.juzgado.size() <= 160 &&
+             data.circunscripcion is string && data.circunscripcion.size() >= 1 && data.circunscripcion.size() <= 100 &&
+             data.estado is string && data.estado in ['ACTIVO', 'EN_TRAMITE', 'SENTENCIA', 'ARCHIVADO'] &&
+             (!('encryptedNotes' in data) || (data.encryptedNotes is string && data.encryptedNotes.size() <= 8000)) &&
+             data.e2eProtected is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLegalTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 200 &&
+             (!('detalle' in data) || (data.detalle is string && data.detalle.size() <= 1000)) &&
+             data.categoria is string && data.categoria in ['TAREA', 'PLAZO', 'AUDIENCIA', 'ALERTA_CSJ'] &&
+             data.fuero is string && data.fuero in ['CONSTITUCIONAL', 'CIVIL', 'PENAL', 'LABORAL', 'NINEZ', 'ADMINISTRATIVO', 'GENERAL'] &&
+             data.dueEpochMillis is int && data.dueEpochMillis >= 0 &&
+             data.completedFlag is bool &&
+             data.voiceCreatedFlag is bool &&
+             data.calendarSyncedFlag is bool &&
+             (!('caseId' in data) || (data.caseId is string && data.caseId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatThread(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 160 &&
+             data.legalScope is string && data.legalScope.size() >= 1 && data.legalScope.size() <= 80 &&
+             (!('contextSummary' in data) || (data.contextSummary is string && data.contextSummary.size() <= 4000)) &&
+             data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.sender is string && data.sender in ['USER', 'MODEL'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 16000 &&
+             (!('modelUsed' in data) || (data.modelUsed is string && data.modelUsed.size() <= 80)) &&
+             (!('citations' in data) || (data.citations is list && data.citations.size() <= 15 && (data.citations.size() == 0 || data.citations[0] is string))) &&
+             data.verifiedFlag is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSavedCitation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.leyNumero is string && data.leyNumero.size() >= 1 && data.leyNumero.size() <= 80 &&
+             data.articulo is string && data.articulo.size() >= 1 && data.articulo.size() <= 60 &&
+             data.fuero is string && data.fuero.size() >= 1 && data.fuero.size() <= 40 &&
+             data.resumen is string && data.resumen.size() >= 1 && data.resumen.size() <= 4000 &&
+             (!('sourceUrl' in data) || (data.sourceUrl is string && data.sourceUrl.size() <= 500)) &&
+             (!('personalNoteEncrypted' in data) || (data.personalNoteEncrypted is string && data.personalNoteEncrypted.size() <= 4000)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'biometricLockEnabled', 'themeMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'matriculaCsj', 'biometricLockEnabled', 'themeMode', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'matriculaCsj', 'biometricLockEnabled', 'themeMode', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /cases/{caseId} {
+        allow get: if isOwner(userId) && isValidId(caseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(caseId) &&
+                         incoming().keys().hasAll(['userId', 'expedienteNumero', 'caratula', 'fuero', 'juzgado', 'circunscripcion', 'estado', 'e2eProtected', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'expedienteNumero', 'caratula', 'fuero', 'juzgado', 'circunscripcion', 'estado', 'encryptedNotes', 'e2eProtected', 'createdAt', 'updatedAt']) &&
+                         isValidLegalCase(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(caseId) &&
+                         isValidLegalCase(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['expedienteNumero', 'caratula', 'fuero', 'juzgado', 'circunscripcion', 'estado', 'encryptedNotes', 'e2eProtected', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(caseId);
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'titulo', 'categoria', 'fuero', 'dueEpochMillis', 'completedFlag', 'voiceCreatedFlag', 'calendarSyncedFlag', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'titulo', 'detalle', 'categoria', 'fuero', 'dueEpochMillis', 'completedFlag', 'voiceCreatedFlag', 'calendarSyncedFlag', 'caseId', 'createdAt', 'updatedAt']) &&
+                         isValidLegalTask(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidLegalTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['titulo', 'detalle', 'categoria', 'fuero', 'dueEpochMillis', 'completedFlag', 'calendarSyncedFlag', 'caseId', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /chat_threads/{threadId} {
+        allow get: if isOwner(userId) && isValidId(threadId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(threadId) &&
+                         incoming().keys().hasAll(['userId', 'titulo', 'legalScope', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'titulo', 'legalScope', 'contextSummary', 'messageCount', 'createdAt', 'updatedAt']) &&
+                         isValidChatThread(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(threadId) &&
+                         isValidChatThread(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['titulo', 'legalScope', 'contextSummary', 'messageCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(threadId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(threadId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(threadId);
+
+          allow create: if isOwner(userId) &&
+                           isValidId(threadId) &&
+                           isValidId(messageId) &&
+                           incoming().keys().hasAll(['userId', 'sender', 'text', 'verifiedFlag', 'createdAt']) &&
+                           incoming().keys().hasOnly(['userId', 'sender', 'text', 'modelUsed', 'citations', 'verifiedFlag', 'createdAt']) &&
+                           isValidChatMessage(incoming(), userId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(threadId) && isValidId(messageId);
+        }
+      }
+
+      match /saved_citations/{citationId} {
+        allow get: if isOwner(userId) && isValidId(citationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(citationId) &&
+                         incoming().keys().hasAll(['userId', 'leyNumero', 'articulo', 'fuero', 'resumen', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'leyNumero', 'articulo', 'fuero', 'resumen', 'sourceUrl', 'personalNoteEncrypted', 'createdAt']) &&
+                         isValidSavedCitation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(citationId) &&
+                         isValidSavedCitation(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['personalNoteEncrypted', 'resumen']);
+
+        allow delete: if isOwner(userId) && isValidId(citationId);
+      }
+    }
+  }
+}
